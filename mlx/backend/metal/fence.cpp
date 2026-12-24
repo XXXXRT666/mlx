@@ -119,6 +119,9 @@ uint32_t Fence::update(Stream stream, const array& x, bool cross_device) {
     compute_encoder.dispatch_threadgroups(grid_dims, group_dims);
   }
 
+  // Wait for the writer of x, which can be in an earlier encoder
+  compute_encoder.register_input_array(x);
+
   // Barrier on previous kernels
   compute_encoder.barrier();
 

@@ -20,6 +20,7 @@
 #include "doctest/doctest.h"
 
 #include "mlx/backend/metal/device.h"
+#include "mlx/fence.h"
 #include "mlx/mlx.h"
 
 using namespace mlx::core;
@@ -604,6 +605,30 @@ TEST_CASE("a spin wait retried after a failure still waits for earlier work") {
   }
   CHECK_GT(n_spin_encoders, 0);
   CHECK_EQ(n_spin_encoders_without_wait, 0);
+}
+
+TEST_CASE("a fast fence update waits for an earlier encoder") {
+  auto fast = config::scoped_update({{"MLX_METAL_FAST_SYNCH", 1}});
+  auto s = default_stream(Device::gpu);
+  auto x = ones({256}, s);
+  eval(x);
+  synchronize(s);
+
+  RecordingSpins recording;
+  n_spin_encoders = 0;
+  n_spin_encoders_without_wait = 0;
+
+  // End an encoder that writes x, but do not commit it.
+  auto& encoder = metal::get_command_encoder(s);
+  encoder.register_output_array(x);
+  encoder.barrier();
+  encoder.end_encoding();
+
+  Fence{s}.update(s, x, /* cross_device = */ false);
+  encoder.end_encoding();
+  CHECK_EQ(n_spin_encoders, 1);
+  CHECK_EQ(n_spin_encoders_without_wait, 0);
+  synchronize(s);
 }
 
 namespace {

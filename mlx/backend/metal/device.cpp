@@ -426,6 +426,10 @@ void CommandEncoder::set_output_array(
   register_output_array(a);
 }
 
+void CommandEncoder::register_input_array(const array& a) {
+  all_inputs_.insert(a.buffer().ptr());
+}
+
 void CommandEncoder::register_output_array(const array& a) {
   all_outputs_.insert(a.buffer().ptr());
 #ifndef NDEBUG

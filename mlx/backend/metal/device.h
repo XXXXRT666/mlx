@@ -50,6 +50,7 @@ class MLX_API CommandEncoder {
   void set_buffer(const MTL::Buffer* buf, int idx, int64_t offset = 0);
   void set_input_array(const array& a, int idx, int64_t offset = 0);
   void set_output_array(array& a, int idx, int64_t offset = 0);
+  void register_input_array(const array& a);
   void register_output_array(const array& a);
   allocator::Data malloc(size_t size);
 
