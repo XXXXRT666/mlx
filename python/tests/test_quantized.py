@@ -3667,6 +3667,24 @@ class TestQuantized(mlx_tests.MLXTestCase):
             if b in all_bits:
                 check((2, 1, 2, K), (3, N, K), gs, b, dt, tol, gather=True)
 
+    @unittest.skipIf(not mx.cuda.is_available(), "requires CUDA")
+    def test_qmm_unaligned_x_cuda(self):
+        mx.random.seed(0)
+        N, K = 128, 256
+        tols = {mx.float32: 1e-3, mx.float16: 1e-2, mx.bfloat16: 5e-2}
+        for (dtype, tol), M, offset in product(tols.items(), (1, 32), (1, 2, 4)):
+            if M == 32 and dtype == mx.float16:
+                continue
+            with self.subTest(dtype=dtype, M=M, offset=offset):
+                w = mx.random.normal((N, K)).astype(dtype)
+                w_q, scales, biases = mx.quantize(w, 64, 4)
+                w_hat = mx.dequantize(w_q, scales, biases, 64, 4)
+                x = (mx.random.normal((M * K + offset,)) / K**0.5).astype(dtype)
+                x = x[offset:].reshape(M, K)
+                y = mx.quantized_matmul(x, w_q, scales, biases, True, 64, 4)
+                ref = x.astype(mx.float32) @ w_hat.astype(mx.float32).T
+                self.assertLess((y - ref).abs().max(), tol)
+
     def test_fp_qmv_unaligned_k(self):
         mx.random.seed(0)
         f32_tol = 1e-3 if mx.cuda.is_available() else 1e-4
