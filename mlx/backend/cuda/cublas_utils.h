@@ -67,6 +67,8 @@ class CublasMatmulBase {
   cublasLtMatrixLayout_t c_desc_{nullptr};
   cublasLtMatrixLayout_t out_desc_{nullptr};
   cublasLtMatmulHeuristicResult_t heuristic_;
+  // Alignment in bytes of all the matrices, 256 is the default of cuBLAS.
+  uint32_t min_alignment_{256};
 
   void init_base(
       cu::Device& device,

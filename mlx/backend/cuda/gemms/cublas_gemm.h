@@ -78,6 +78,13 @@ class CublasGemm : public CublasMatmulBase {
       float beta);
 
  private:
+  // Views can start at any element. Lower the alignment to the largest one that
+  // the matrices in all the batches of |x| have.
+  void update_min_alignment(
+      const array& x,
+      const Shape& batch_shape,
+      const Strides& batch_strides);
+
   void run_batched(
       cu::CommandEncoder& encoder,
       array& out,

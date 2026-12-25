@@ -175,6 +175,15 @@ void CublasMatmulBase::execute_matmul(
     const void* alpha_ptr,
     const void* beta_ptr) {
   if (heuristic_.state != CUBLAS_STATUS_SUCCESS) {
+    // The preference is shared, so always set the alignment.
+    for (auto attr :
+         {CUBLASLT_MATMUL_PREF_MIN_ALIGNMENT_A_BYTES,
+          CUBLASLT_MATMUL_PREF_MIN_ALIGNMENT_B_BYTES,
+          CUBLASLT_MATMUL_PREF_MIN_ALIGNMENT_C_BYTES,
+          CUBLASLT_MATMUL_PREF_MIN_ALIGNMENT_D_BYTES}) {
+      CHECK_CUBLAS_ERROR(cublasLtMatmulPreferenceSetAttribute(
+          pref_, attr, &min_alignment_, sizeof(min_alignment_)));
+    }
     int ret = 0;
     CHECK_CUBLAS_ERROR(cublasLtMatmulAlgoGetHeuristic(
         handle_,

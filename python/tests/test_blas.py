@@ -65,6 +65,32 @@ class TestBlas(mlx_tests.MLXTestCase):
                     shape_b = (dim + p, dim + p)
                     self.__gemm_test(shape_a, shape_b, np_dtype)
 
+    @unittest.skipIf(not mx.cuda.is_available(), "requires CUDA")
+    def test_matmul_unaligned_views_cuda(self):
+        mx.random.seed(0)
+        K, N = 64, 32
+        tols = {mx.float32: 1e-4, mx.float16: 2e-2, mx.bfloat16: 1e-1}
+        for (dtype, tol), offset, batch in product(
+            tols.items(), (1, 2, 4, 8), ((), (3,), (2, 3))
+        ):
+            with self.subTest(dtype=dtype, offset=offset, batch=batch):
+                shape = (*batch, K, K)
+                a = mx.random.normal((math.prod(shape) + offset,)).astype(dtype)
+                a = a[offset:].reshape(shape)
+                b = mx.random.normal((K, N)).astype(dtype)
+                ref = a.astype(mx.float32) @ b.astype(mx.float32)
+                self.assertTrue(mx.allclose(a @ b, ref, atol=tol, rtol=tol))
+                c = mx.zeros((*batch, K, N), dtype)
+                self.assertTrue(mx.allclose(mx.addmm(c, a, b), ref, atol=tol, rtol=tol))
+
+        # Each matrix in the batch has a different alignment.
+        for dtype, tol in tols.items():
+            with self.subTest(dtype=dtype):
+                a = mx.random.normal((2, 3, 5, 7)).astype(dtype)
+                b = mx.random.normal((2, 1, 7, 3)).astype(dtype)
+                ref = a.astype(mx.float32) @ b.astype(mx.float32)
+                self.assertTrue(mx.allclose(a @ b, ref, atol=tol, rtol=tol))
+
     def test_matvec_unaligned(self):
         a = mx.random.normal(shape=(4, 128))
         b = mx.random.normal(shape=(129,))[1:]

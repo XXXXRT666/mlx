@@ -144,6 +144,9 @@ void CublasGemm::run(
     const Strides& b_batch_strides,
     float alpha) {
   int batch_count = out.size() / (M_ * N_);
+  update_min_alignment(a, batch_shape, a_batch_strides);
+  update_min_alignment(b, batch_shape, b_batch_strides);
+  update_min_alignment(out, {batch_count}, {int64_t(M_ * N_)});
   if (batch_count / batch_shape.back() > 1) {
     run_batched(
         encoder,
@@ -183,6 +186,10 @@ void CublasGemm::run(
     float alpha,
     float beta) {
   int batch_count = out.size() / (M_ * N_);
+  update_min_alignment(a, batch_shape, a_batch_strides);
+  update_min_alignment(b, batch_shape, b_batch_strides);
+  update_min_alignment(c, batch_shape, c_batch_strides);
+  update_min_alignment(out, {batch_count}, {int64_t(M_ * N_)});
   if (batch_count / batch_shape.back() > 1) {
     run_batched(
         encoder,
@@ -212,6 +219,20 @@ void CublasGemm::run(
       gpu_ptr<void>(c),
       alpha,
       beta);
+}
+
+void CublasGemm::update_min_alignment(
+    const array& x,
+    const Shape& batch_shape,
+    const Strides& batch_strides) {
+  uint64_t bits = reinterpret_cast<uintptr_t>(gpu_ptr<void>(x));
+  for (int i = 0; i < batch_shape.size(); ++i) {
+    if (batch_shape[i] > 1) {
+      bits |= x.itemsize() * batch_strides[i];
+    }
+  }
+  bits |= min_alignment_;
+  min_alignment_ = bits & -bits;
 }
 
 void CublasGemm::execute(
