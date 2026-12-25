@@ -137,7 +137,9 @@ bool is_main_thread() {
 #if defined(__APPLE__)
   return pthread_main_np() != 0;
 #elif defined(__linux__)
-  return syscall(SYS_gettid) == getpid();
+  // Each check is two system calls, and the GPU backends check on each op.
+  static thread_local bool is_main = syscall(SYS_gettid) == getpid();
+  return is_main;
 #else
   static auto main_thread_id = std::this_thread::get_id();
   return main_thread_id == std::this_thread::get_id();
